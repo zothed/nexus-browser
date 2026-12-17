@@ -1,3 +1,9 @@
+[package]
+name = "nexus-browser"
+version = "0.1.0"
+edition = "2021"
+description = "NEXUS browser for Windows"
 
-[target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+[dependencies]
+tao = "0.30"
+wry = "0.47"
