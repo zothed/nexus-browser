@@ -1,13 +1,55 @@
 
 use tao::{
     event::{Event, WindowEvent},
-    event_loop::{ControlFlow, EventLoop},
+    event_loop::{ControlFlow, EventLoopBuilder},
     window::WindowBuilder,
 };
+
 use wry::WebViewBuilder;
 
+#[derive(Debug)]
+enum UserEvent {
+    Navigate(String),
+}
+
+fn encode_query(query: &str) -> String {
+    let mut encoded = String::new();
+
+    for byte in query.bytes() {
+        if byte.is_ascii_alphanumeric()
+            || matches!(byte, b'-' | b'_' | b'.' | b'~')
+        {
+            encoded.push(byte as char);
+        } else {
+            encoded.push_str(&format!("%{:02X}", byte));
+        }
+    }
+
+    encoded
+}
+
+fn prepare_url(input: &str) -> String {
+    let value = input.trim();
+
+    if value.starts_with("https://") || value.starts_with("http://") {
+        return value.to_string();
+    }
+
+    if !value.contains(char::is_whitespace) && value.contains('.') {
+        return format!("https://{}", value);
+    }
+
+    format!(
+        "https://yandex.ru/search/?text={}",
+        encode_query(value)
+    )
+}
+
 fn main() -> wry::Result<()> {
-    let event_loop = EventLoop::new();
+    let event_loop =
+        EventLoopBuilder::<UserEvent>::with_user_event().build();
+
+    let proxy = event_loop.create_proxy();
 
     let window = WindowBuilder::new()
         .with_title("NEXUS Browser")
@@ -21,20 +63,26 @@ fn main() -> wry::Result<()> {
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <style>
-* { box-sizing: border-box; }
+* {
+    box-sizing: border-box;
+}
+
 body {
     margin: 0;
-    background: #0b0e14;
+    background: #080d1b;
     color: #eef3ff;
     font-family: Arial, sans-serif;
 }
+
 .browser {
     min-height: 100vh;
     background:
-      radial-gradient(ellipse at 20% 0%, #26364d 0%, transparent 45%),
-      #0b0e14;
+        radial-gradient(ellipse at 50% 30%, #142d5c 0%, transparent 55%),
+        #080d1b;
 }
+
 .tabs {
     height: 58px;
     display: flex;
@@ -42,6 +90,7 @@ body {
     padding: 10px 18px 0;
     gap: 10px;
 }
+
 .tab {
     background: rgba(255,255,255,.09);
     border: 1px solid rgba(255,255,255,.12);
@@ -49,12 +98,7 @@ body {
     padding: 13px 22px;
     color: #dce8fa;
 }
-.add {
-    background: transparent;
-    border: 0;
-    color: white;
-    font-size: 24px;
-}
+
 .toolbar {
     display: flex;
     align-items: center;
@@ -63,8 +107,8 @@ body {
     background: rgba(255,255,255,.055);
     border-top: 1px solid rgba(255,255,255,.08);
     border-bottom: 1px solid rgba(255,255,255,.08);
-    backdrop-filter: blur(20px);
 }
+
 button {
     cursor: pointer;
     color: #e9f1ff;
@@ -75,6 +119,7 @@ button {
     height: 42px;
     font-size: 18px;
 }
+
 .address {
     flex: 1;
     height: 42px;
@@ -86,9 +131,12 @@ button {
     font-size: 14px;
     outline: none;
 }
-.address:focus {
+
+.address:focus,
+.search:focus {
     border-color: #75baff;
 }
+
 .content {
     min-height: calc(100vh - 130px);
     display: flex;
@@ -97,20 +145,23 @@ button {
     text-align: center;
     padding: 30px;
 }
+
 .logo {
-    font-size: 54px;
+    font-size: 58px;
     font-weight: 700;
-    letter-spacing: 8px;
-    background: linear-gradient(110deg,#fff,#8cbcff);
+    letter-spacing: 9px;
+    background: linear-gradient(110deg,#fff,#65aaff);
     color: transparent;
     background-clip: text;
 }
+
 .subtitle {
     color: #8797ae;
-    letter-spacing: 3px;
+    letter-spacing: 4px;
     font-size: 11px;
     margin-top: 12px;
 }
+
 .search {
     margin-top: 35px;
     width: min(540px, 85vw);
@@ -123,6 +174,7 @@ button {
     font-size: 15px;
     outline: none;
 }
+
 .note {
     margin-top: 22px;
     color: #718198;
@@ -130,43 +182,49 @@ button {
 }
 </style>
 </head>
+
 <body>
 <div class="browser">
-    <div class="tabs" id="tabs">
+
+    <div class="tabs">
         <div class="tab">NEXUS · Новая вкладка</div>
-        <button class="add" onclick="addTab()">+</button>
     </div>
 
     <div class="toolbar">
-        <button onclick="history.back()">‹</button>
-        <button onclick="history.forward()">›</button>
-        <button onclick="location.reload()">↻</button>
-        <input class="address" id="address"
-            placeholder="Введите адрес или поисковый запрос">
+        <input
+            class="address"
+            id="address"
+            placeholder="Введите адрес или поисковый запрос"
+            onkeydown="if(event.key==='Enter') search()"
+        >
+
         <button onclick="search()">→</button>
     </div>
 
     <div class="content">
         <div>
             <div class="logo">NEXUS</div>
-            <div class="subtitle">YOUR SPACE ON THE INTERNET</div>
-            <input class="search" id="search"
-                placeholder="Поиск или адрес сайта"
-                onkeydown="if(event.key==='Enter') search()">
-            <div class="note">PRIVATE · FAST · SECURE</div>
+
+            <div class="subtitle">
+                YOUR SPACE ON THE INTERNET
+            </div>
+
+            <input
+                class="search"
+                id="search"
+                placeholder="Поиск через Яндекс"
+                onkeydown="if(event.key==='Enter') search()"
+            >
+
+            <div class="note">
+                PRIVATE · FAST · SECURE
+            </div>
         </div>
     </div>
+
 </div>
 
 <script>
-function addTab() {
-    const tab = document.createElement('div');
-    tab.className = 'tab';
-    tab.textContent = 'Новая вкладка';
-    document.getElementById('tabs').insertBefore(
-        tab, document.querySelector('.add')
-    );
-}
 function search() {
     const value =
         document.getElementById('search').value ||
@@ -174,27 +232,45 @@ function search() {
 
     if (!value.trim()) return;
 
-    document.querySelector('.note').textContent =
-        'Адресная строка будет подключена на следующем этапе';
+    window.ipc.postMessage(value.trim());
 }
 </script>
+
 </body>
 </html>
 "##;
 
-    let _webview = WebViewBuilder::new()
+    let webview = WebViewBuilder::new()
         .with_html(html)
+        .with_ipc_handler(move |request| {
+            let message = request.body().trim().to_string();
+
+            if !message.is_empty() {
+                let _ = proxy.send_event(
+                    UserEvent::Navigate(message)
+                );
+            }
+        })
         .build(&window)?;
 
     event_loop.run(move |event, _, control_flow| {
         *control_flow = ControlFlow::Wait;
 
-        if let Event::WindowEvent {
-            event: WindowEvent::CloseRequested,
-            ..
-        } = event
-        {
-            *control_flow = ControlFlow::Exit;
+        match event {
+            Event::UserEvent(UserEvent::Navigate(input)) => {
+                let url = prepare_url(&input);
+
+                let _ = webview.load_url(&url);
+            }
+
+            Event::WindowEvent {
+                event: WindowEvent::CloseRequested,
+                ..
+            } => {
+                *control_flow = ControlFlow::Exit;
+            }
+
+            _ => {}
         }
     });
 }
