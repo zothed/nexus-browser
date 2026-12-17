@@ -17,7 +17,7 @@ fn main() -> wry::Result<()> {
         .unwrap();
 
     let _webview = WebViewBuilder::new()
-        .with_url("https://www.google.com")?
+        .with_url("https://www.google.com")
         .build(&window)?;
 
     event_loop.run(move |event, _, control_flow| {
