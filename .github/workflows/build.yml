@@ -1,4 +1,5 @@
-name: Build NEXUS for Windows
+
+name: Build NEXUS Windows Installer
 
 on:
   push:
@@ -10,7 +11,7 @@ jobs:
     runs-on: windows-latest
 
     steps:
-      - name: Download source code
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Install Rust
@@ -18,12 +19,24 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
-      - name: Build NEXUS
+      - name: Build browser
         run: cargo build --release --target x86_64-pc-windows-msvc
 
-      - name: Upload NEXUS
+      - name: Download WebView2 installer
+        shell: pwsh
+        run: |
+          Invoke-WebRequest `
+            -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" `
+            -OutFile "WebView2Setup.exe"
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Create installer
+        run: iscc installer.iss
+
+      - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
-          name: NEXUS-Windows
-          path: target/x86_64-pc-windows-msvc/release/nexus-browser.exe
-
+          name: NEXUS-Setup
+          path: dist/NEXUS-Setup.exe
