@@ -6,3 +6,6 @@ edition = "2021"
 description = "NEXUS browser for Windows"
 
 [dependencies]
+tao = "0.30"
+wry = "0.47"
+
