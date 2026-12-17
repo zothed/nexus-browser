@@ -1,0 +1,31 @@
+
+#define AppName "NEXUS Browser"
+#define AppVersion "0.1.0"
+#define AppExe "nexus-browser.exe"
+
+[Setup]
+AppId={{A2D8F8A1-74A1-4C65-9F32-123456789ABC}
+AppName={#AppName}
+AppVersion={#AppVersion}
+AppPublisher=NEXUS
+DefaultDirName={autopf}\NEXUS Browser
+DefaultGroupName=NEXUS Browser
+OutputDir=dist
+OutputBaseFilename=NEXUS-Setup
+ArchitecturesInstallIn64BitMode=x64
+Compression=lzma2
+SolidCompression=yes
+WizardStyle=modern
+UninstallDisplayIcon={app}\{#AppExe}
+
+[Files]
+Source: "target\x86_64-pc-windows-msvc\release\nexus-browser.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "WebView2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall
+
+[Icons]
+Name: "{group}\NEXUS Browser"; Filename: "{app}\{#AppExe}"
+Name: "{autodesktop}\NEXUS Browser"; Filename: "{app}\{#AppExe}"
+
+[Run]
+Filename: "{tmp}\WebView2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing WebView2 Runtime..."; Flags: waituntilterminated
+Filename: "{app}\{#AppExe}"; Description: "Launch NEXUS Browser"; Flags: postinstall nowait skipifsilent
