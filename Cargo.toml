@@ -1,0 +1,8 @@
+
+[package]
+name = "nexus-browser"
+version = "0.1.0"
+edition = "2021"
+description = "NEXUS browser for Windows"
+
+[dependencies]
